@@ -1,22 +1,48 @@
 # QR Events
 
-An event check-in app, built in small steps.
+A QR-based event check-in app built with React, Express, and MongoDB.
 
-## Current milestone: event management
+## Current features
 
-The React frontend currently lets an organizer:
+- Organizer event creation, editing, closing/reopening, and deletion.
+- A public check-in URL for each event.
+- First- and last-name attendee check-in, stored in MongoDB and visible in the organizer dashboard.
+- Duplicate attendee names are rejected per event using normalized names and a MongoDB unique index.
+- Organizer API routes are protected by a single shared organizer key.
 
-- Create events with a name, date, optional location, and description.
-- View and select multiple events, including multiple open events.
-- Edit event details, close or reopen an event, and delete events with confirmation.
-- Keep event data in the current browser using `localStorage`.
+QR image generation, CSV exports, and organizer accounts are not implemented yet. This MVP uses one shared organizer key rather than individual accounts.
 
-This is a frontend prototype. Event data is not yet synced to a server or shared across browsers. Attendee check-in, QR codes, dashboards, and CSV export are not implemented yet.
+## Setup
 
-## Run the frontend
+1. Configure the API:
 
-```bash
-cd client
-npm install
-npm run dev
-```
+   ```bash
+   cd server
+   npm install
+   cp .env.example .env
+   ```
+
+   Set `MONGODB_URI` to your MongoDB Atlas connection string (or a local MongoDB instance), and replace `ORGANIZER_API_KEY` with a random secret at least 32 characters long.
+
+2. Start the API in one terminal:
+
+   ```bash
+   cd server
+   npm run dev
+   ```
+
+3. Start the frontend in another terminal:
+
+   ```bash
+   cd client
+   npm install
+   npm run dev
+   ```
+
+Open the Vite URL and enter the organizer key. To test attendee check-in on a phone on the same network, open the app using this computer’s LAN IP address and share the event’s generated check-in URL. In production, build the client (`cd client && npm run build`) and server (`cd server && npm run build`), then start the server with `cd server && npm start`; Express serves the built frontend and API on the same origin.
+
+## Notes
+
+- This app enforces uniqueness by normalized first and last name within an event. Two different attendees with the same name will be treated as a duplicate.
+- The previous browser-only prototype’s events remain in that browser’s local storage; they are not automatically imported into MongoDB.
+- Keep the organizer key and MongoDB connection string private. The organizer key is held in memory by the frontend and is requested again after a page reload.
