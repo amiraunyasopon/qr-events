@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { QRCodeCanvas } from 'qrcode.react'
 import { ApiError, apiRequest, errorMessage } from './api'
+import { attendanceCsv, csvFileName } from './csv'
 import type { AttendeeCheckIn, EventItem } from './types'
 import './App.css'
 
@@ -35,7 +37,9 @@ function OrganizerDashboard({ organizerKey, onSignOut }: OrganizerDashboardProps
   const [apiError, setApiError] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [exporting, setExporting] = useState(false)
   const [copied, setCopied] = useState(false)
+  const qrCodeRef = useRef<HTMLCanvasElement>(null)
   const [modalOpen, setModalOpen] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [name, setName] = useState('')
@@ -227,6 +231,70 @@ function OrganizerDashboard({ organizerKey, onSignOut }: OrganizerDashboardProps
     }
   }
 
+  async function exportAttendeesCsv() {
+    if (!selectedEvent) return
+
+    setExporting(true)
+    setApiError('')
+    try {
+      const currentAttendees = await apiRequest<AttendeeCheckIn[]>(
+        `/api/events/${encodeURIComponent(selectedEvent.id)}/check-ins`,
+        {},
+        organizerKey,
+      )
+      setAttendeeState({ eventId: selectedEvent.id, records: currentAttendees, error: '' })
+      setEvents((currentEvents) =>
+        currentEvents.map((event) =>
+          event.id === selectedEvent.id
+            ? { ...event, attendanceCount: currentAttendees.length }
+            : event,
+        ),
+      )
+
+      const blob = new Blob([attendanceCsv(selectedEvent, currentAttendees)], {
+        type: 'text/csv;charset=utf-8',
+      })
+      const objectUrl = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = objectUrl
+      link.download = csvFileName(selectedEvent.name, selectedEvent.date)
+      link.click()
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
+    } catch (error) {
+      showRequestError(error)
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  function downloadQrCode() {
+    const canvas = qrCodeRef.current
+    if (!canvas || !selectedEvent) {
+      setApiError('The event QR code is not ready to download yet.')
+      return
+    }
+
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        setApiError('Could not generate the QR image. Please try again.')
+        return
+      }
+
+      const objectUrl = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      const fileName = selectedEvent.name
+        .normalize('NFKD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/gi, '-')
+        .replace(/^-|-$/g, '')
+        .toLowerCase() || 'event'
+      link.href = objectUrl
+      link.download = `${fileName}-check-in-qr.png`
+      link.click()
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
+    }, 'image/png')
+  }
+
   return (
     <main className="app-shell">
       <aside className="sidebar">
@@ -395,12 +463,41 @@ function OrganizerDashboard({ organizerKey, onSignOut }: OrganizerDashboardProps
                           {copied ? 'Copied' : 'Copy link'}
                         </button>
                       </div>
+                      <div className="qr-code-panel">
+                        <div className="qr-code-image">
+                          <QRCodeCanvas
+                            ref={qrCodeRef}
+                            value={checkInUrl}
+                            size={192}
+                            level="M"
+                            marginSize={4}
+                            style={{ width: '100%', height: '100%' }}
+                            title={`Check-in QR code for ${selectedEvent.name}`}
+                          />
+                        </div>
+                        <div className="qr-code-copy">
+                          <strong>Scan to check in</strong>
+                          <p>Share or print this code for attendees.</p>
+                          <button className="button button-secondary qr-download-button" type="button" onClick={downloadQrCode}>
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v3h16v-3" /></svg>
+                            Download PNG
+                          </button>
+                        </div>
+                      </div>
                     </div>
                     <section className="attendees-section" aria-label="Checked-in attendees">
                       <div className="attendees-heading">
                         <strong>Checked in</strong>
                         <div className="attendees-heading-actions">
                           <span>{selectedEvent.attendanceCount}</span>
+                          <button
+                            className="attendees-export"
+                            type="button"
+                            disabled={exporting || attendeeLoading}
+                            onClick={() => void exportAttendeesCsv()}
+                          >
+                            {exporting ? 'Preparing…' : 'Export CSV'}
+                          </button>
                           <button
                             className="attendees-refresh"
                             type="button"
