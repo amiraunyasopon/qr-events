@@ -10,6 +10,7 @@ import {
   validateEventPatch,
   type EventStatus,
 } from './validation.js'
+import { createRateLimiters } from './rateLimits.js'
 
 interface EventRecord {
   name: string
@@ -85,20 +86,27 @@ function organizerAuth(apiKey: string): RequestHandler {
   }
 }
 
-export function createApp(db: Db, organizerApiKey: string, clientDist?: string) {
+export function createApp(
+  db: Db,
+  organizerApiKey: string,
+  clientDist?: string,
+  trustProxyHops = 0,
+) {
   const app = express()
   const events = db.collection<EventRecord>('events')
   const checkIns = db.collection<CheckInRecord>('check-ins')
   const requireOrganizer = organizerAuth(organizerApiKey)
+  const rateLimiters = createRateLimiters()
+  const parseJson = express.json({ limit: '32kb' })
 
   app.disable('x-powered-by')
-  app.use(express.json({ limit: '32kb' }))
+  app.set('trust proxy', trustProxyHops)
 
   app.get('/api/health', (_request, response) => {
     response.json({ status: 'ok' })
   })
 
-  app.get('/api/events', requireOrganizer, async (_request, response) => {
+  app.get('/api/events', rateLimiters.organizer, requireOrganizer, async (_request, response) => {
     const [eventDocuments, counts] = await Promise.all([
       events.find().sort({ date: 1, name: 1 }).toArray(),
       checkIns.aggregate<{ _id: ObjectId; count: number }>([
@@ -112,7 +120,7 @@ export function createApp(db: Db, organizerApiKey: string, clientDist?: string) 
     )))
   })
 
-  app.post('/api/events', requireOrganizer, async (request, response) => {
+  app.post('/api/events', rateLimiters.organizer, parseJson, requireOrganizer, async (request, response) => {
     const fields = validateEventFields(request.body)
     const now = new Date()
     const event: EventRecord = {
@@ -127,7 +135,7 @@ export function createApp(db: Db, organizerApiKey: string, clientDist?: string) 
     response.status(201).json(eventResponse(created, 0))
   })
 
-  app.patch('/api/events/:id', requireOrganizer, async (request, response) => {
+  app.patch('/api/events/:id', rateLimiters.organizer, parseJson, requireOrganizer, async (request, response) => {
     const id = requestId(request)
     if (!id || !validId(id)) {
       response.status(400).json({ error: 'Invalid event ID.' })
@@ -152,7 +160,7 @@ export function createApp(db: Db, organizerApiKey: string, clientDist?: string) 
     response.json(eventResponse(event, attendanceCount))
   })
 
-  app.delete('/api/events/:id', requireOrganizer, async (request, response) => {
+  app.delete('/api/events/:id', rateLimiters.organizer, requireOrganizer, async (request, response) => {
     const id = requestId(request)
     if (!id || !validId(id)) {
       response.status(400).json({ error: 'Invalid event ID.' })
@@ -171,7 +179,7 @@ export function createApp(db: Db, organizerApiKey: string, clientDist?: string) 
     response.status(204).end()
   })
 
-  app.get('/api/events/:id/check-ins', requireOrganizer, async (request, response) => {
+  app.get('/api/events/:id/check-ins', rateLimiters.organizer, requireOrganizer, async (request, response) => {
     const id = requestId(request)
     if (!id || !validId(id)) {
       response.status(400).json({ error: 'Invalid event ID.' })
@@ -188,7 +196,7 @@ export function createApp(db: Db, organizerApiKey: string, clientDist?: string) 
     response.json(checkInDocuments.map(checkInResponse))
   })
 
-  app.get('/api/public/events/:id', async (request, response) => {
+  app.get('/api/public/events/:id', rateLimiters.publicEventLookup, async (request, response) => {
     const id = requestId(request)
     if (!id || !validId(id)) {
       response.status(400).json({ error: 'Invalid event link.' })
@@ -211,7 +219,7 @@ export function createApp(db: Db, organizerApiKey: string, clientDist?: string) 
     })
   })
 
-  app.post('/api/public/events/:id/check-ins', async (request, response) => {
+  app.post('/api/public/events/:id/check-ins', rateLimiters.checkIn, parseJson, async (request, response) => {
     const id = requestId(request)
     if (!id || !validId(id)) {
       response.status(400).json({ error: 'Invalid event link.' })
