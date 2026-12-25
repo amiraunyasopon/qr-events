@@ -714,14 +714,34 @@ h3 {
 }
 
 .attendee-name {
+  flex: 1;
   overflow: hidden;
   font-size: 10px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.attendee-remove {
+  padding: 3px 5px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #8d343d;
+  cursor: pointer;
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.attendee-remove:hover:not(:disabled) {
+  background: #fff1f1;
+}
+
+.attendee-remove:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
 .attendee-list time {
-  margin-left: auto;
   color: #707078;
   font-size: 9px;
   white-space: nowrap;

@@ -8,6 +8,7 @@ A QR-based event check-in app built with React, Express, and MongoDB.
 - A public check-in URL for each event.
 - A downloadable PNG QR code for each event’s check-in URL.
 - First- and last-name attendee check-in, stored in MongoDB and visible in the organizer dashboard.
+- Organizer removal of accidental check-ins, persisted to MongoDB.
 - A per-event CSV attendance report with attendee names and check-in timestamps.
 - Duplicate attendee names are rejected per event using normalized names and a MongoDB unique index.
 - Organizer API routes are protected by a single shared organizer key.

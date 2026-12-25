@@ -38,6 +38,7 @@ function OrganizerDashboard({ organizerKey, onSignOut }: OrganizerDashboardProps
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const [removingCheckInId, setRemovingCheckInId] = useState('')
   const [copied, setCopied] = useState(false)
   const qrCodeRef = useRef<HTMLCanvasElement>(null)
   const [modalOpen, setModalOpen] = useState(false)
@@ -218,6 +219,39 @@ function OrganizerDashboard({ organizerKey, onSignOut }: OrganizerDashboardProps
       await refreshEvents()
     } catch (error) {
       showRequestError(error)
+    }
+  }
+
+  async function removeCheckIn(event: EventItem, attendee: AttendeeCheckIn) {
+    const confirmed = window.confirm(
+      `Remove ${attendee.firstName} ${attendee.lastName} from "${event.name}"? They can check in again afterward.`,
+    )
+    if (!confirmed) return
+
+    setRemovingCheckInId(attendee.id)
+    setApiError('')
+    try {
+      const result = await apiRequest<{ attendanceCount: number }>(
+        `/api/events/${encodeURIComponent(event.id)}/check-ins/${encodeURIComponent(attendee.id)}`,
+        { method: 'DELETE' },
+        organizerKey,
+      )
+      setAttendeeState((current) =>
+        current.eventId === event.id
+          ? { ...current, records: current.records.filter((record) => record.id !== attendee.id) }
+          : current,
+      )
+      setEvents((currentEvents) =>
+        currentEvents.map((currentEvent) =>
+          currentEvent.id === event.id
+            ? { ...currentEvent, attendanceCount: result.attendanceCount }
+            : currentEvent,
+        ),
+      )
+    } catch (error) {
+      showRequestError(error)
+    } finally {
+      setRemovingCheckInId('')
     }
   }
 
@@ -505,6 +539,15 @@ function OrganizerDashboard({ organizerKey, onSignOut }: OrganizerDashboardProps
                               <time dateTime={attendee.checkedInAt}>
                                 {new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(new Date(attendee.checkedInAt))}
                               </time>
+                              <button
+                                className="attendee-remove"
+                                type="button"
+                                disabled={removingCheckInId !== ''}
+                                onClick={() => void removeCheckIn(selectedEvent, attendee)}
+                                aria-label={`Remove ${attendee.firstName} ${attendee.lastName} check-in`}
+                              >
+                                {removingCheckInId === attendee.id ? 'Removing…' : 'Remove'}
+                              </button>
                             </li>
                           ))}
                         </ul>

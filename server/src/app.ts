@@ -196,6 +196,44 @@ export function createApp(
     response.json(checkInDocuments.map(checkInResponse))
   })
 
+  app.delete(
+    '/api/events/:id/check-ins/:checkInId',
+    rateLimiters.organizer,
+    requireOrganizer,
+    async (request, response) => {
+      const eventIdValue = request.params.id
+      const checkInIdValue = request.params.checkInId
+      if (
+        typeof eventIdValue !== 'string' ||
+        !validId(eventIdValue) ||
+        typeof checkInIdValue !== 'string' ||
+        !validId(checkInIdValue)
+      ) {
+        response.status(400).json({ error: 'Invalid event or check-in ID.' })
+        return
+      }
+
+      const eventId = new ObjectId(eventIdValue)
+      const eventExists = await events.findOne({ _id: eventId }, { projection: { _id: 1 } })
+      if (!eventExists) {
+        response.status(404).json({ error: 'Event not found.' })
+        return
+      }
+
+      const deletion = await checkIns.deleteOne({
+        _id: new ObjectId(checkInIdValue),
+        eventId,
+      })
+      if (deletion.deletedCount === 0) {
+        response.status(404).json({ error: 'Check-in not found for this event.' })
+        return
+      }
+
+      const attendanceCount = await checkIns.countDocuments({ eventId })
+      response.json({ attendanceCount })
+    },
+  )
+
   app.get('/api/public/events/:id', rateLimiters.publicEventLookup, async (request, response) => {
     const id = requestId(request)
     if (!id || !validId(id)) {
