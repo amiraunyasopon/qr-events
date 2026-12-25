@@ -297,37 +297,15 @@ function OrganizerDashboard({ organizerKey, onSignOut }: OrganizerDashboardProps
 
   return (
     <main className="app-shell">
-      <aside className="sidebar">
-        <a className="brand" href="/" aria-label="Eventide home">
-          <span className="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><path d="M7 3v3m10-3v3M4 9h16M6 5h12a2 2 0 0 1 2 2v12H4V7a2 2 0 0 1 2-2Z" /></svg>
-          </span>
-          <span>eventide</span>
-        </a>
-
-        <div className="sidebar-label">WORKSPACE</div>
-        <nav aria-label="Main navigation">
-          <a className="nav-item nav-item-active" href="#events" aria-current="page">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7v7H4zm9 0h7v7h-7zM4 14h7v6H4zm9 0h7v6h-7z" /></svg>
-            Events
-            <span className="nav-count">{events.length}</span>
-          </a>
-        </nav>
-
-        <div className="sidebar-bottom">
-          <div className="workspace-card">
-            <span className="workspace-avatar">O</span>
-            <span className="workspace-copy"><strong>Organizer</strong><small>Personal workspace</small></span>
-            <span className="workspace-menu" aria-hidden="true">···</span>
-          </div>
-        </div>
-      </aside>
-
       <section className="main-area" id="events">
         <header className="topbar">
-          <div className="breadcrumb"><span>Workspace</span><span className="breadcrumb-slash">/</span><strong>Events</strong></div>
+          <a className="brand topbar-brand" href="/" aria-label="Eventide home">
+            <span className="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M7 3v3m10-3v3M4 9h16M6 5h12a2 2 0 0 1 2 2v12H4V7a2 2 0 0 1 2-2Z" /></svg>
+            </span>
+            <span>eventide</span>
+          </a>
           <div className="topbar-actions">
-            <span className="local-badge"><span /> API connected</span>
             <button className="button button-secondary sign-out-button" type="button" onClick={onSignOut}>Sign out</button>
           </div>
         </header>
@@ -335,7 +313,7 @@ function OrganizerDashboard({ organizerKey, onSignOut }: OrganizerDashboardProps
         <div className="page-content">
           <div className="page-heading">
             <div>
-              <div className="eyebrow">YOUR WORKSPACE</div>
+              <div className="eyebrow">EVENT MANAGEMENT</div>
               <h1>Events</h1>
               <p className="page-subtitle">Create and manage the events you’re hosting.</p>
             </div>
